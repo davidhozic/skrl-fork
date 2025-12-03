@@ -66,8 +66,6 @@ class Agent:
         self.tracking_data = collections.defaultdict(list)
         self.write_interval = self.cfg.get("experiment", {}).get("write_interval", "auto")
 
-        self._track_rewards = collections.deque(maxlen=100)
-        self._track_timesteps = collections.deque(maxlen=100)
         self._cumulative_rewards = None
         self._cumulative_timesteps = None
 
@@ -201,12 +199,13 @@ class Agent:
             if k.endswith("(min)"):
                 self.writer.add_scalar(k, np.min(v), timestep)
             elif k.endswith("(max)"):
-                self.writer.add_scalar(k, np.max(v), timestep)
+                self.writer.add_scalar(tag=k, value=np.max(v), timestep=timestep)
+            elif k.endswith("(mean)"):
+                self.writer.add_scalar(tag=k, value=np.mean(v), timestep=timestep)
             else:
-                self.writer.add_scalar(k, np.mean(v), timestep)
+                self.writer.add_scalar(tag=k, value=v[-1], timestep=timestep)
+
         # reset data containers for next iteration
-        self._track_rewards.clear()
-        self._track_timesteps.clear()
         self.tracking_data.clear()
 
     def write_checkpoint(self, timestep: int, timesteps: int) -> None:
@@ -319,29 +318,26 @@ class Agent:
             if finished_episodes.numel():
 
                 # storage cumulative rewards and timesteps
-                self._track_rewards.extend(self._cumulative_rewards[finished_episodes][:, 0].reshape(-1).tolist())
-                self._track_timesteps.extend(self._cumulative_timesteps[finished_episodes][:, 0].reshape(-1).tolist())
+                rewards = self._cumulative_rewards[finished_episodes][:, 0].reshape(-1).tolist()
+                timesteps = self._cumulative_timesteps[finished_episodes][:, 0].reshape(-1).tolist()
+
+                self.tracking_data["Reward / Total reward (max)"].append(np.max(rewards))
+                self.tracking_data["Reward / Total reward (min)"].append(np.min(rewards))
+                self.tracking_data["Reward / Total reward (mean)"].extend(rewards)
+
+                self.tracking_data["Episode / Total timesteps (max)"].append(np.max(track_timesteps))
+                self.tracking_data["Episode / Total timesteps (min)"].append(np.min(track_timesteps))
+                self.tracking_data["Episode / Total timesteps (mean)"].extend(timestep)
 
                 # reset the cumulative rewards and timesteps
                 self._cumulative_rewards[finished_episodes] = 0
                 self._cumulative_timesteps[finished_episodes] = 0
 
             # record data
-            self.tracking_data["Reward / Instantaneous reward (max)"].append(torch.max(rewards).item())
-            self.tracking_data["Reward / Instantaneous reward (min)"].append(torch.min(rewards).item())
-            self.tracking_data["Reward / Instantaneous reward (mean)"].append(torch.mean(rewards).item())
-
-            if len(self._track_rewards):
-                track_rewards = np.array(self._track_rewards)
-                track_timesteps = np.array(self._track_timesteps)
-
-                self.tracking_data["Reward / Total reward (max)"].append(np.max(track_rewards))
-                self.tracking_data["Reward / Total reward (min)"].append(np.min(track_rewards))
-                self.tracking_data["Reward / Total reward (mean)"].append(np.mean(track_rewards))
-
-                self.tracking_data["Episode / Total timesteps (max)"].append(np.max(track_timesteps))
-                self.tracking_data["Episode / Total timesteps (min)"].append(np.min(track_timesteps))
-                self.tracking_data["Episode / Total timesteps (mean)"].append(np.mean(track_timesteps))
+            reward_data = rewards.tolist()
+            self.tracking_data["Reward / Instantaneous reward (max)"].extend(reward_data)
+            self.tracking_data["Reward / Instantaneous reward (min)"].extend(reward_data)
+            self.tracking_data["Reward / Instantaneous reward (mean)"].extend(reward_data)
 
     def set_mode(self, mode: str) -> None:
         """Set the model mode (training or evaluation)
