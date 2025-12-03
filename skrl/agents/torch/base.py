@@ -199,11 +199,11 @@ class Agent:
             if k.endswith("(min)"):
                 self.writer.add_scalar(k, np.min(v), timestep)
             elif k.endswith("(max)"):
-                self.writer.add_scalar(tag=k, value=np.max(v), timestep=timestep)
+                self.writer.add_scalar(k, np.max(v), timestep)
             elif k.endswith("(mean)"):
-                self.writer.add_scalar(tag=k, value=np.mean(v), timestep=timestep)
+                self.writer.add_scalar(k, np.mean(v), timestep)
             else:
-                self.writer.add_scalar(tag=k, value=v[-1], timestep=timestep)
+                self.writer.add_scalar(k, v[-1], timestep)
 
         # reset data containers for next iteration
         self.tracking_data.clear()
@@ -318,16 +318,16 @@ class Agent:
             if finished_episodes.numel():
 
                 # storage cumulative rewards and timesteps
-                rewards = self._cumulative_rewards[finished_episodes][:, 0].reshape(-1).tolist()
-                timesteps = self._cumulative_timesteps[finished_episodes][:, 0].reshape(-1).tolist()
+                track_returns = self._cumulative_rewards[finished_episodes][:, 0].reshape(-1).tolist()
+                track_timesteps = self._cumulative_timesteps[finished_episodes][:, 0].reshape(-1).tolist()
 
-                self.tracking_data["Reward / Total reward (max)"].append(np.max(rewards))
-                self.tracking_data["Reward / Total reward (min)"].append(np.min(rewards))
-                self.tracking_data["Reward / Total reward (mean)"].extend(rewards)
+                self.tracking_data["Reward / Total reward (max)"].append(np.max(track_returns))
+                self.tracking_data["Reward / Total reward (min)"].append(np.min(track_returns))
+                self.tracking_data["Reward / Total reward (mean)"].extend(track_returns)
 
                 self.tracking_data["Episode / Total timesteps (max)"].append(np.max(track_timesteps))
                 self.tracking_data["Episode / Total timesteps (min)"].append(np.min(track_timesteps))
-                self.tracking_data["Episode / Total timesteps (mean)"].extend(timestep)
+                self.tracking_data["Episode / Total timesteps (mean)"].extend(track_timesteps)
 
                 # reset the cumulative rewards and timesteps
                 self._cumulative_rewards[finished_episodes] = 0
